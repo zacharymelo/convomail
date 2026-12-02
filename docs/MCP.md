@@ -1,8 +1,8 @@
 # Convomail MCP tools
 
-Spec for exposing Convomail to AI assistants (Claude, the Dolibarr assistant, any MCP client) through the MCP server of Dolibarr's AI module. Status: **experimental MVP, for discussion** (branch `mcp-tools-mvp`).
+Spec for exposing Convomail to AI assistants (Claude, the Dolibarr assistant, any MCP client) through the MCP server of Dolibarr's AI module. Status: **experimental MVP** (1.5.0; stable target Dolibarr v26).
 
-**Experimental.** Core's MCP side is still moving (tool contract, categories, privacy rules), so these tools stay out of production installs until Dolibarr v26: `addMcpTools()` registers nothing unless `MAIN_FEATURES_LEVEL >= 1`, the same switch core puts its experimental AI options behind. Set *Home → Setup → Other → MAIN_FEATURES_LEVEL* to `1` (experimental) to use them.
+**Experimental.** Core's MCP side is still moving (tool contract, categories, privacy rules), so these tools stay out of production installs until Dolibarr v26: `addMcpTools()` registers nothing unless `MAIN_FEATURES_LEVEL >= 1`, the same switch core puts its experimental AI options behind. Set *Home → Setup → Other → MAIN_FEATURES_LEVEL* to `1` (experimental) to use them. Verified on Dolibarr 24.0.3 (a dev stack and a production install, November–December 2026): registration, all five tools, and the access checks as a non-admin.
 
 - Roadmap item: "Mailbox tools for core's AI assistant" ([ROADMAP.md](ROADMAP.md))
 - Pattern followed: `doli-metamessenger`'s MCP tools (Instagram/Messenger DMs), which run in production on Dolibarr 24.0.3
@@ -79,10 +79,12 @@ Subjects and bodies are written outside Dolibarr. They go back between random ma
 | 3: write, drafts | `convomail_draft_reply` (saved to the account's Drafts folder or as a note, never sent), `convomail_file_email` (Log to… a third party/project) | Confirmation preview through core's gate where it exists (develop), signed one-time token on 24.0.x, as metamessenger does |
 | 4: send | `convomail_send_reply` | Behind a setup switch, off by default, `canSend()`, exact text approved by a person |
 
-## 9. Open questions
+## 9. Review outcomes (PR #17, November 2026)
 
-1. **Core's MCP contract.** Which of `getRequiredRights()`, `writeConfirmationPreview()`, `writePrecheck()` and `NO_WRITE` will 24.0.x get, and when? It decides how much compatibility code the write phases carry.
-2. **Reading through `readall` / `readhierarchy`.** Leave them out of MCP (MVP), or allow them with a reason passed as a tool argument and logged?
-3. **Collector-filed mail.** Events created by core's Email Collector (including Convomail's own `CONVOMAIL<id>_IN/_OUT` collectors) have no `llx_convomail_message` row, so the MVP doesn't see them. Add the link row when a Convomail collector files, or search `llx_actioncomm` (code `AC_EMAIL_IN`) by event owner and agenda rights?
-4. **Index on `in_reply_to`.** Add `idx_convomail_message_in_reply_to` in the next `update_X.Y.Z.sql`?
-5. **Naming.** Is `convomail_` the prefix we want, and should core document a prefix rule for module tools?
+1. **Core's MCP contract.** 24.0.x gets none of `getRequiredRights()` enforcement, `writeConfirmationPreview()`, `writePrecheck()` or `NO_WRITE`: stable branches take bug fixes only, and the contract may still change before v26. The 24.0.x compatibility code (the version test, the two error shapes, the rights check repeated in `execute()`) stays **deliberately** — production here runs 24.0.3 — and goes only when v26 becomes the floor.
+2. **`readall` / `readhierarchy` stay out of MCP.** A reason written by a model proves nothing. If reading through them ever comes, it is assistant-only, with the reason asked from the person in the chat and logged.
+3. **Collector-filed mail stays invisible for now** (no `llx_convomail_message` row). Later phase: add the link row when a collector files, and backfill existing events. Not a search of `llx_actioncomm` by agenda rights, which would let `agenda/allactions/read` open every mailbox.
+4. **Index: done.** `idx_convomail_message_account_reply (fk_account, in_reply_to)` (`update_1.5.0.sql`), matching how the thread walk filters.
+5. **Naming.** `convomail_` stays. A rule that module tools carry their module name belongs in core's MCP skill for modules (proposed upstream in #38356); core could warn on an unprefixed module tool rather than refuse it.
+
+**Who this serves until v26.** Small teams can run the tools today behind the experimental gate. The controls larger back offices need — per-user keys (v25), per-person accountability, any logged-reason path — are core's to ship; installs that need them leave experimental features off until v26.
