@@ -1052,7 +1052,8 @@ print '</table>';
 print '<div class="center cm-compose-buttons" data-saving="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSaving')).'">';
 print '<input type="submit" class="butAction disableonsubmit" name="save" value="'.dol_escape_htmltag($langs->transnoentities('Send')).'">';
 print '<div class="dropdown inline-block dropdown-holder">';
-print '<a class="dropdown-toggle butAction" data-toggle="dropdown" title="'.dol_escape_htmltag($langs->trans('ConvomailSendMore')).'">'.$langs->trans('ConvomailSaveMenu').'</a>';
+// No href (core's handler doesn't prevent the jump to the top): tabindex and role keep it reachable by keyboard
+print '<a class="dropdown-toggle butAction" data-toggle="dropdown" tabindex="0" role="button" aria-haspopup="true" title="'.dol_escape_htmltag($langs->trans('ConvomailSendMore')).'">'.$langs->trans('ConvomailSaveMenu').'</a>';
 // butAction anchors, not dropdown-items: core's grouped buttons (Create on an order) render their entries the
 // same way, and the theme's .dropdown-content .butAction rules give them the full-size look and hover
 print '<div class="dropdown-content">';
