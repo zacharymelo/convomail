@@ -1048,7 +1048,7 @@ print '</table>';
 // items post in the background when the script runs (js/convomail-compose.js), so the form and its files stay.
 // Send comes first: Enter in a field sends. Send and Cancel are submit inputs styled as core's action buttons, as
 // core does for a form's main action (Create shipment): buttonsSaveCancel() draws form buttons, smaller than the
-// dropdown next to them.
+// dropdown next to them. convomail.css evens out what the theme still gives inputs (line height, left margin).
 print '<div class="center cm-compose-buttons" data-saving="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSaving')).'">';
 print '<input type="submit" class="butAction disableonsubmit" name="save" value="'.dol_escape_htmltag($langs->transnoentities('Send')).'">';
 print '<div class="dropdown inline-block dropdown-holder">';
