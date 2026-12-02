@@ -130,7 +130,7 @@
 	 */
 	function loadThread(root) {
 		var slot = qs('.cm-conv-slot', root);
-		if (!slot) {
+		if (!slot || slot.classList.contains('cm-conv-off')) {
 			return;
 		}
 		fetch(slot.getAttribute('data-url'), { credentials: 'same-origin' })
@@ -170,7 +170,38 @@
 			});
 	}
 
+	/**
+	 * "Show conversation" switch, in the conversation area (Hide in its title, Show in the line left in its place)
+	 */
+	function setConversation(slot, show) {
+		var fd = new FormData();
+		fd.append('token', slot.getAttribute('data-token'));
+		fd.append('action', 'setconversation');
+		fd.append('show', show ? '1' : '0');
+		fetch(slot.getAttribute('data-url').split('?')[0], { method: 'POST', body: fd, credentials: 'same-origin' })
+			.then(function (r) { return r.json(); })
+			.then(function (res) {
+				if (!res.ok) {
+					notify(res.error || 'Error', false);
+					return;
+				}
+				slot.classList.toggle('cm-conv-off', !show);
+				slot.innerHTML = show ? '' : res.html;
+				slot.parentNode.classList.remove('cm-has-conv');
+				if (show) {
+					loadThread(slot.parentNode);
+				}
+			})
+			.catch(function () { notify('Error', false); });
+	}
+
 	document.addEventListener('click', function (ev) {
+		var toggle = ev.target.closest('.cm-conv-slot [data-cm-conversation]');
+		if (toggle) {
+			ev.preventDefault();
+			setConversation(toggle.closest('.cm-conv-slot'), toggle.getAttribute('data-cm-conversation') === '1');
+			return;
+		}
 		var images = ev.target.closest('[data-cm-conv-images]');
 		if (images) {
 			ev.preventDefault();
@@ -686,10 +717,6 @@
 		if (pagesize) {
 			pagesize.addEventListener('change', function () { pagesize.form.submit(); });
 		}
-		var conversation = qs('form.cm-conversation-switch input[type="checkbox"]');
-		if (conversation) {
-			conversation.addEventListener('change', function () { conversation.form.submit(); });
-		}
 
 		var app = qs('.cm-app');
 		if (!app) {
@@ -933,7 +960,11 @@
 			var interval = (parseInt(app.getAttribute('data-poll-interval'), 10) || 0) * 1000;
 			var url = app.getAttribute('data-poll-url');
 			var notice = qs('.cm-notice', app);
-			if (!interval || !url || !notice) {
+			// With checks off (interval 0) the machinery still runs, driven by the Get mail button alone
+			var getmail = qs('.cm-getmail', app);
+			var manual = false;
+			var nonewTimer = null;
+			if ((!interval && !getmail) || !url || !notice) {
 				return;
 			}
 			var texts = {};
@@ -972,7 +1003,7 @@
 			function schedule(delay) {
 				clearTimeout(timer);
 				timer = null;
-				if (!stopped && !document.hidden) {
+				if (interval && !stopped && !document.hidden) {
 					timer = setTimeout(check, delay);
 				}
 			}
@@ -1071,6 +1102,9 @@
 				stopped = false;
 				failures = 0;
 				hideNotice();
+				if (!interval) {
+					manual = true;	// a retry with checks off is a click too: it answers either way
+				}
 				check();
 			}
 			// retryin: seconds before asking again after a refusal that may pass (module re-enabled, permissions changed)
@@ -1090,10 +1124,20 @@
 			}
 			function check() {
 				if (busy || stopped) {
+					manual = false;
 					return;
 				}
+				var wasManual = manual;
+				var tookBaseline = false;
+				manual = false;
 				busy = true;
 				lastCheck = Date.now();
+				var settle = function () {
+					busy = false;
+					if (getmail) {
+						getmail.classList.remove('cm-busy');
+					}
+				};
 				var q;
 				if (combined) {
 					q = url + '?view=combined' + Object.keys(since).map(function (acc) { return '&since[' + encodeURIComponent(acc) + ']=' + since[acc]; }).join('');
@@ -1108,9 +1152,15 @@
 						return json ? r.json() : { ok: false, session: r.ok || r.status === 401 };
 					})
 					.then(function (data) {
-						busy = false;
+						settle();
 						if (!data.ok) {
-							fail(data.error || 'Error', !!data.halt, !!data.session, parseInt(data.retryin, 10) || 0);
+							if (wasManual && !data.session) {
+								// A click must answer at once, not after quiet retries
+								stopped = true;
+								showNotice(t('stopped', data.error || 'Error'), [{ label: t('retry'), run: retry }], true);
+							} else {
+								fail(data.error || 'Error', !!data.halt, !!data.session, parseInt(data.retryin, 10) || 0);
+							}
 							return;
 						}
 						failures = 0;
@@ -1147,6 +1197,7 @@
 							uidvalidity[acc] = a.uidvalidity;
 							if (since[acc] < 0) {
 								since[acc] = a.newest;	// first check of a search page: the baseline
+								tookBaseline = true;
 							} else if (a.new > 0) {
 								total += a.new;
 								newest[acc] = a.newest;
@@ -1174,12 +1225,29 @@
 						} else if (errors.length) {
 							// Some mailboxes of the Combined Inbox did not answer: say which, keep checking the others
 							showNotice(t('error', errors.join(' · ')), [], true);
+						} else if (wasManual && !tookBaseline) {
+							// A click with nothing new still answers, briefly. A click that only took the baseline says
+							// nothing: it can't tell. The previous click's hide timer is cleared, or it would hide this
+							// answer early.
+							showNotice(t('nonew'), []);
+							clearTimeout(nonewTimer);
+							nonewTimer = setTimeout(function () {
+								var text = qs('.cm-notice-text', notice);
+								if (text && text.textContent === t('nonew')) {
+									hideNotice();
+								}
+							}, 4000);
 						}
 						schedule(interval);
 					})
 					.catch(function () {
-						busy = false;
-						fail(t('error', ''), false, false);
+						settle();
+						if (wasManual) {
+							stopped = true;
+							showNotice(t('stopped', t('error', '')), [{ label: t('retry'), run: retry }], true);
+						} else {
+							fail(t('error', ''), false, false);
+						}
 					});
 			}
 
@@ -1192,8 +1260,38 @@
 					schedule(Math.max(0, interval - (Date.now() - lastCheck)));
 				}
 			});
-			// A search page has no baseline yet: take it soon
-			schedule(anyUnknown() ? 2000 : interval);
+			// Get mail (shown with checks off): one check in place of the page reload the link falls back to
+			if (getmail) {
+				getmail.addEventListener('click', function (ev) {
+					ev.preventDefault();
+					if (busy) {
+						return;
+					}
+					stopped = false;
+					failures = 0;
+					manual = true;
+					getmail.classList.add('cm-busy');
+					check();
+				});
+			}
+			// A search page has no baseline yet: take it soon. With checks off, still take it once, when the page
+			// is first seen, or the first click could miss mail arrived since the page loaded and answer
+			// "No new mail."
+			if (interval) {
+				schedule(anyUnknown() ? 2000 : interval);
+			} else if (getmail && anyUnknown()) {
+				var baseline = function () {
+					if (!busy && !stopped && anyUnknown() && !document.hidden) {
+						check();
+					}
+				};
+				setTimeout(baseline, 2000);
+				document.addEventListener('visibilitychange', function () {
+					if (!document.hidden) {
+						baseline();
+					}
+				});
+			}
 		})();
 
 		function run(action, keys, extra) {
@@ -1809,8 +1907,9 @@
 			}
 		});
 
-		// Display menu of the list head: a choice (order, list or table, density) is saved at once (the page comes back with it)
-		qsa('form.cm-display input[name="density"], form.cm-display input[name="listview"], form.cm-display select[name="sortby"]', app).forEach(function (field) {
+		// Display menu of the list head: a choice (order, list or table, density, what rows show) is saved at once (the
+		// page comes back with it)
+		qsa('form.cm-display input[name="density"], form.cm-display input[name="listview"], form.cm-display select[name="sortby"], form.cm-display input.cm-display-show', app).forEach(function (field) {
 			field.addEventListener('change', function () {
 				field.form.submit();
 			});

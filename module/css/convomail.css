@@ -31,8 +31,6 @@
 .cm-folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cm-count { font-size: .85em; font-weight: 600; min-width: 1.6em; text-align: right; }
 .cm-refresh { color: var(--cm-muted) !important; font-size: .9em; padding: 4px 8px; text-decoration: none; }
-.cm-conversation-switch { margin: 2px 0 0; padding: 4px 8px; font-size: .9em; color: var(--cm-muted); }
-.cm-conversation-switch label { cursor: pointer; }
 
 /* Toolbars */
 .cm-toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--cm-border); background: var(--colorbacktitle1, transparent); }
@@ -40,6 +38,7 @@
 .cm-btn:hover { background: var(--cm-hover); border-color: var(--cm-border); }
 .cm-btn.cm-primary { border-color: var(--cm-accent); color: var(--cm-accent); }
 .cm-iconbtn { padding: 4px 6px; }
+.cm-getmail.cm-busy .fas { display: inline-block; animation: cm-spin .8s linear infinite; }
 .cm-sep { width: 1px; height: 18px; background: var(--cm-border); margin: 0 4px; }
 .cm-right { margin-left: auto; }
 .cm-view-toolbar a.cm-right:link, .cm-view-toolbar a.cm-right:visited { color: var(--cm-accent); }
@@ -72,7 +71,8 @@
 /* Middle: list */
 .cm-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .cm-rows { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
-.cm-row { position: relative; display: grid; grid-template-columns: 22px 22px auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: start; padding: 7px 8px 7px 4px; border-bottom: 1px solid var(--cm-border); cursor: pointer; border-left: 3px solid transparent; }
+/* The checkbox over the star in one narrow column, so the text keeps the width */
+.cm-row { position: relative; display: grid; grid-template-columns: 20px 0 auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: start; padding: 7px 8px 7px 4px; border-bottom: 1px solid var(--cm-border); cursor: pointer; border-left: 3px solid transparent; }
 /* From a known contact or third party: a card icon before the name and a light tint (hover and selection win) */
 .cm-row.cm-row-contact { background: rgba(59, 111, 182, .06); }
 .cm-contact-mark { color: var(--cm-accent); font-size: .9em; }
@@ -80,7 +80,9 @@
 .cm-row.selected { background: var(--cm-selected); border-left-color: var(--cm-accent); }
 /* On the selected row the theme's text colour, not the link one: dark mode selects in the link's own blue */
 .cm-row.selected a.cm-row-main:link, .cm-row.selected a.cm-row-main:visited { color: var(--colortext, inherit); }
-.cm-row .cm-check { margin: 3px 0 0; }
+.cm-row .cm-check { grid-column: 1; grid-row: 1; justify-self: center; margin: 3px 0 0; }
+/* Same cell as the checkbox, at its foot: the sender and subject lines are one item of the first row */
+.cm-row .cm-star { grid-column: 1; grid-row: 1; justify-self: center; align-self: end; }
 .cm-star { border: 0; background: none; padding: 0; cursor: pointer; color: #c9c9c9; line-height: 1.4; }
 .cm-row.flagged .cm-star { color: #e8a317; }
 .cm-row-main { grid-column: 4; display: block; min-width: 0; text-decoration: none; color: inherit; }
@@ -137,7 +139,11 @@
 .convomail-body { display: block; width: calc(100% - 32px); margin: 8px 16px 16px; min-height: 160px; border: 0; background: #fff; border-radius: 4px; }
 /* Conversation under a message */
 .cm-conv { margin: 4px 16px 16px; border-top: 1px solid var(--cm-border); padding-top: 10px; }
-.cm-conv-title { font-weight: 600; margin-bottom: 8px; }
+.cm-conv-title { font-weight: 600; margin-bottom: 8px; display: flex; align-items: baseline; gap: 4px; }
+.cm-conv-title .cm-conv-label { flex: 1 1 auto; min-width: 0; }
+/* Show conversation switch: Hide in the title, Show in the line left in its place */
+.cm-conv-title .cm-conv-toggle { flex: none; margin-left: auto; white-space: nowrap; font-weight: normal; font-size: .9em; }
+.cm-conv-offline { margin: 4px 16px 10px; padding-top: 8px; border-top: 1px solid var(--cm-border); font-size: .9em; }
 .cm-conv-item { border: 1px solid var(--cm-border); border-radius: 6px; margin-bottom: 6px; }
 .cm-conv-item[data-body] .cm-conv-head { cursor: pointer; }
 .cm-conv-item.loading { opacity: .6; }
@@ -205,7 +211,7 @@
 	.cm-folder-toggle, .cm-folder-tools, .cm-folder-root { display: none !important; }
 	.cm-folder-short { display: none; }
 	.cm-folder-full { display: inline; }
-	.cm-newfolder, .cm-refresh, .cm-conversation-switch { flex: 0 0 auto; margin: 0; padding: 2px 4px; }
+	.cm-newfolder, .cm-refresh { flex: 0 0 auto; margin: 0; padding: 2px 4px; }
 	.cm-list-toolbar .cm-search { flex: 1 1 100%; order: 5; }
 	/* Message: icons only, bigger to tap */
 	.cm-view-toolbar { gap: 2px; }
@@ -426,9 +432,13 @@
 .cm-day:has(+ .cm-day), .cm-day:last-child { display: none; }
 
 /* Pictures: initials on a colour of the address, the photo over them when there is one */
-.cm-avatar { grid-column: 3; grid-row: 1 / span 2; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: 1px 10px 0 2px; border-radius: 50%; overflow: hidden; background: hsl(var(--cm-hue, 210), 45%, 46%); color: #fff; font-size: .78em; font-weight: 600; letter-spacing: .02em; line-height: 1; user-select: none; }
+.cm-avatar { grid-column: 3; grid-row: 1 / span 2; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: 1px 8px 0 2px; border-radius: 50%; overflow: hidden; background: hsl(var(--cm-hue, 210), 45%, 46%); color: #fff; font-size: .78em; font-weight: 600; letter-spacing: .02em; line-height: 1; user-select: none; }
 .cm-avatar-none { background: var(--cm-border); color: var(--colorbackbody, #fff); }
 .cm-avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--colorbackbody, #fff); }
+/* Turned off in Display: no pictures, no contact mark (the tint stays). Without pictures the checkbox column
+   takes their margin; compact and the table view, further down, keep their own columns. */
+.cm-nopictures .cm-avatar, .cm-nocontactmark .cm-contact-mark { display: none; }
+.cm-nopictures .cm-row { grid-template-columns: 26px 0 0 minmax(0, 1fr); }
 
 /* Answered and forwarded, beside the date */
 .cm-marks { display: inline-flex; gap: 5px; color: var(--cm-muted); font-size: .8em; }
@@ -455,6 +465,8 @@
 
 /* Compact: one line per message, no picture */
 .cm-density-compact .cm-row { grid-template-columns: 22px 22px 0 minmax(0, 1fr); padding-top: 3px; padding-bottom: 3px; align-items: center; }
+/* One line: the star beside the checkbox again (also in the table view) */
+.cm-density-compact .cm-row .cm-star { grid-column: 2; grid-row: 1; align-self: auto; }
 .cm-density-compact .cm-avatar { display: none; }
 .cm-density-compact .cm-row-main { display: flex; align-items: baseline; gap: 10px; }
 .cm-density-compact .cm-row-top { display: contents; }
@@ -497,6 +509,7 @@
 	.cm-view-table .cm-th-date { grid-column: 7; text-align: right; }
 	.cm-view-table .cm-th-size { grid-column: 8; text-align: right; }
 	.cm-view-table .cm-row { padding-top: 4px; padding-bottom: 4px; }
+	.cm-view-table .cm-row .cm-star { grid-column: 2; grid-row: 1; align-self: auto; }
 	.cm-view-table .cm-avatar { display: none; }
 	.cm-view-table .cm-row-main, .cm-view-table .cm-row-top { display: contents; }
 	.cm-view-table .cm-from { grid-column: 3; grid-row: 1; }

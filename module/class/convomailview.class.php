@@ -31,6 +31,7 @@ dol_include_once('/convomail/class/convomailmatcher.class.php');
 dol_include_once('/convomail/class/convomaillogger.class.php');
 dol_include_once('/convomail/class/convomailprojectresolver.class.php');
 dol_include_once('/convomail/class/convomailfiler.class.php');
+dol_include_once('/convomail/class/convomailthread.class.php');
 dol_include_once('/convomail/class/convomailavatar.class.php');
 dol_include_once('/convomail/class/convomailcreator.class.php');
 dol_include_once('/convomail/class/convomailtracker.class.php');
@@ -667,8 +668,14 @@ class ConvomailView
 		$h .= '<span class="cm-list-title">'.dol_escape_htmltag($label).'</span>';
 		$h .= '<span class="cm-list-count">'.dol_escape_htmltag($countlabel).'</span>';
 		$h .= '<span class="cm-list-tools">';
-		$h .= '<a class="cm-btn cm-iconbtn cm-list-refresh" href="'.dol_escape_htmltag($refreshurl).'" title="'.dol_escape_htmltag($langs->trans('ConvomailGetMailNow')).'"><span class="fas fa-sync-alt"></span></a>';
-		// Display: density of the rows and focus mode, remembered for the user (mailbox.php, action setdisplay)
+		// Get mail, only when the new-mail checks are off (setup: never): one poll check in place, far cheaper than
+		// reloading the page (js/convomail.js). The link itself is the plain refresh, for when the script has not run.
+		if (convomail_poll_interval() === 0) {
+			$h .= '<a class="cm-btn cm-iconbtn cm-getmail" href="'.dol_escape_htmltag($refreshurl).'" title="'.dol_escape_htmltag($langs->trans('ConvomailGetMailNow')).'"><span class="fas fa-envelope-open-text"></span></a>';
+		}
+		$h .= '<a class="cm-btn cm-iconbtn cm-list-refresh" href="'.dol_escape_htmltag($refreshurl).'" title="'.dol_escape_htmltag($langs->trans('Refresh')).'"><span class="fas fa-sync-alt"></span></a>';
+		// Display: order, layout, density, pictures and contact mark of the rows, focus mode; remembered for the user
+		// (mailbox.php, action setdisplay)
 		$h .= '<form method="POST" action="'.dol_escape_htmltag(dol_buildpath('/convomail/mailbox.php', 1)).'" class="cm-display">';
 		$h .= '<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="setdisplay">';
 		$h .= '<input type="hidden" name="backtopage" value="'.dol_escape_htmltag($backtopage).'">';
@@ -689,6 +696,12 @@ class ConvomailView
 		$h .= '<div class="cm-display-title">'.$langs->trans('ConvomailDensity').'</div>';
 		foreach (array('compact', 'normal', 'comfortable') as $d) {
 			$h .= '<label><input type="radio" name="density" value="'.$d.'"'.($d === $density ? ' checked' : '').'> '.$langs->trans('ConvomailDensity_'.$d).'</label>';
+		}
+		// A hidden 0 before each box: an unticked box posts nothing, and the last value of a name wins
+		$h .= '<div class="cm-display-title">'.$langs->trans('ConvomailDisplayShow').'</div>';
+		foreach (array('pictures' => convomail_show_pictures(), 'contactmark' => convomail_show_contact_mark()) as $name => $shown) {
+			$h .= '<input type="hidden" name="'.$name.'" value="0">';
+			$h .= '<label title="'.dol_escape_htmltag($langs->trans('ConvomailDisplayShow_'.$name.'Help')).'"><input type="checkbox" class="cm-display-show" name="'.$name.'" value="1"'.($shown ? ' checked' : '').'> '.$langs->trans('ConvomailDisplayShow_'.$name).'</label>';
 		}
 		$h .= '<noscript><button type="submit" class="button small">'.$langs->trans('Save').'</button></noscript>';
 		$h .= '</div></details>';
@@ -759,6 +772,7 @@ class ConvomailView
 			'session' => $langs->transnoentitiesnoconv('ConvomailPollSession'),
 			'retry' => $langs->transnoentitiesnoconv('ConvomailPollRetry'),
 			'reload' => $langs->transnoentitiesnoconv('ConvomailPollReload'),
+			'nonew' => $langs->transnoentitiesnoconv('ConvomailNoNewMail'),
 			'dismiss' => $langs->transnoentitiesnoconv('CloseWindow'),
 		));
 	}
@@ -1038,10 +1052,13 @@ class ConvomailView
 
 		$h .= '</div>';	// cm-view-main
 
-		// Conversation (earlier messages and replies, including those sent): loaded afterwards, see ajax/thread.php
-		if (!empty($message['msgid']) && convomail_show_conversation()) {
+		// Conversation (earlier messages and replies, including those sent): loaded afterwards, see ajax/thread.php.
+		// Turned off by the user: a line in its place turns it back on (no search on the mail server meanwhile).
+		if (!empty($message['msgid'])) {
+			$showconv = convomail_show_conversation();
 			$h .= '<div class="cm-resize cm-resize-row" role="separator" aria-orientation="horizontal" tabindex="0" title="'.dol_escape_htmltag($langs->trans('ConvomailResizeHelp')).'"></div>';
-			$h .= '<div class="cm-conv-slot" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/thread.php', 1).$base).'"></div>';
+			$h .= '<div class="cm-conv-slot'.($showconv ? '' : ' cm-conv-off').'" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/thread.php', 1).$base).'" data-token="'.newToken().'">';
+			$h .= ($showconv ? '' : ConvomailThread::offHtml()).'</div>';
 		}
 		$h .= '</div>';
 
