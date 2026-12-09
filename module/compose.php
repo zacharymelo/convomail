@@ -1046,11 +1046,14 @@ print '</table>';
 // email template) sit in a core dropdown, so a stray click doesn't save: the same markup as dolGetButtonAction's
 // grouped actions, opened and placed by core's own handler on .butAction.dropdown-toggle (lib_head.js.php). The
 // items post in the background when the script runs (js/convomail-compose.js), so the form and its files stay.
-// Send comes first: Enter in a field sends.
+// Send comes first: Enter in a field sends. Send and Cancel are submit inputs styled as core's action buttons, as
+// core does for a form's main action (Create shipment): buttonsSaveCancel() draws form buttons, smaller than the
+// dropdown next to them. convomail.css evens out what the theme still gives inputs (line height, left margin).
 print '<div class="center cm-compose-buttons" data-saving="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSaving')).'">';
-print $form->buttonsSaveCancel('Send', '', array(), true);
+print '<input type="submit" class="butAction disableonsubmit" name="save" value="'.dol_escape_htmltag($langs->transnoentities('Send')).'">';
 print '<div class="dropdown inline-block dropdown-holder">';
-print '<a class="dropdown-toggle butAction" data-toggle="dropdown" title="'.dol_escape_htmltag($langs->trans('ConvomailSendMore')).'">'.$langs->trans('ConvomailSaveMenu').'</a>';
+// No href (core's handler doesn't prevent the jump to the top): tabindex and role keep it reachable by keyboard
+print '<a class="dropdown-toggle butAction" data-toggle="dropdown" tabindex="0" role="button" aria-haspopup="true" title="'.dol_escape_htmltag($langs->trans('ConvomailSendMore')).'">'.$langs->trans('ConvomailSaveMenu').'</a>';
 // butAction anchors, not dropdown-items: core's grouped buttons (Create on an order) render their entries the
 // same way, and the theme's .dropdown-content .butAction rules give them the full-size look and hover
 print '<div class="dropdown-content">';
@@ -1058,7 +1061,7 @@ print '<a class="butAction" href="#" data-cmsave="draft" title="'.dol_escape_htm
 print '<a class="butAction" href="#" data-cmsave="template" title="'.dol_escape_htmltag($langs->trans('ConvomailSaveTemplateHelp')).'">'.$langs->trans('ConvomailSaveTemplate').'</a>';
 print '</div>';
 print '</div>';
-print $form->buttonsSaveCancel('', 'Cancel', array(), true);
+print '<input type="submit" class="butAction" name="cancel" value="'.dol_escape_htmltag($langs->transnoentities('Cancel')).'">';
 print '<div id="cm-save-status" class="cm-save-status" role="status" aria-live="polite"></div>';
 print '</div>';
 print '</form>';

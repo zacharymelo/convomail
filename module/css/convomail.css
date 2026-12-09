@@ -263,6 +263,9 @@
 .cm-ai-change { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cm-ai-status { margin-top: 8px; font-size: .92em; }
 .cm-ai-status.error { color: var(--colortexterror, #a00); }
+/* Send and Cancel are submit inputs: the theme gives inputs line-height normal and input[type=submit] a 5px left
+   margin, so they would sit smaller and closer than the butAction Save dropdown between them */
+.cm-compose-buttons input.butAction { line-height: inherit; margin: 0 1em; }
 /* Save draft result, under the buttons of the compose page */
 .cm-save-status { margin-top: 6px; min-height: 1.2em; font-size: .92em; }
 .cm-save-status.error { color: var(--colortexterror, #a00); }

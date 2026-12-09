@@ -810,6 +810,24 @@
 			return;	// without script the dropdown can't open either (core opens it): the saves are simply absent
 		}
 		var form = box.closest('form');
+		// Core's dropdown opens on click and closes on an outside click only: Enter/Space open it from the keyboard,
+		// Escape closes it and gives the focus back to the toggle
+		var toggle = box.querySelector('.dropdown-toggle');
+		if (toggle) {
+			toggle.addEventListener('keydown', function (ev) {
+				if (ev.key === 'Enter' || ev.key === ' ') {
+					ev.preventDefault();
+					toggle.click();
+				}
+			});
+			document.addEventListener('keydown', function (ev) {
+				var open = box.querySelector('.dropdown-holder.open');
+				if (ev.key === 'Escape' && open) {
+					open.classList.remove('open', '--up', '--left');
+					toggle.focus();
+				}
+			});
+		}
 		var show = function (lines, isError) {
 			status.textContent = '';
 			status.className = 'cm-save-status ' + (isError ? 'error' : 'opacitymedium');
