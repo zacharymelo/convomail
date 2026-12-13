@@ -1584,3 +1584,86 @@ function convomail_save_email_template($db, $user, $subject, $html)
 	$out['error'] = $langs->transnoentitiesnoconv('ErrorLabelAlreadyExists');
 	return $out;
 }
+
+/**
+ * Seconds the compose page waits before sending, with an Undo button (CONVOMAIL_UNDO_SEND; 5 when not set, 0 off)
+ *
+ * @return int
+ */
+function convomail_undo_seconds()
+{
+	$value = getDolGlobalString('CONVOMAIL_UNDO_SEND');
+	return $value === '' ? 5 : (in_array((int) $value, convomail_undo_choices(), true) ? (int) $value : 5);
+}
+
+/**
+ * Choices of Undo send, in seconds (0: off)
+ *
+ * @return int[]
+ */
+function convomail_undo_choices()
+{
+	return array(0, 5, 10, 20, 30);
+}
+
+/**
+ * Above how many addresses in To and Cc the compose page asks before sending (CONVOMAIL_VISIBLE_RECIPIENTS; 10 when
+ * not set, 0 never)
+ *
+ * @return int
+ */
+function convomail_visible_recipients_max()
+{
+	$value = getDolGlobalString('CONVOMAIL_VISIBLE_RECIPIENTS');
+	return $value === '' ? 10 : (in_array((int) $value, convomail_visible_recipients_choices(), true) ? (int) $value : 10);
+}
+
+/**
+ * Choices of the visible recipients check (0: never)
+ *
+ * @return int[]
+ */
+function convomail_visible_recipients_choices()
+{
+	return array(0, 5, 10, 20, 50);
+}
+
+/**
+ * Tell the user, once, about their scheduled emails that were not sent (ConvomailScheduler::takeUnnotified()), on
+ * the pages they work in: they may have scheduled them because they were away. Call before llxHeader(). The Mail
+ * accounts tab keeps listing them until removed.
+ *
+ * @param  DoliDB $db   Database
+ * @param  User   $user User
+ * @return void
+ */
+function convomail_scheduled_notices($db, $user)
+{
+	global $langs;
+
+	dol_include_once('/convomail/class/convomailscheduler.class.php');
+	$rows = (new ConvomailScheduler($db))->takeUnnotified($user);
+	if (empty($rows)) {
+		return;
+	}
+	$msgs = array();
+	foreach ($rows as $row) {
+		$msgs[] = $langs->trans('ConvomailScheduledNotSentNotice', dol_trunc((string) $row->subject, 80), dol_trunc((string) $row->error, 200));
+	}
+	$msgs[] = $langs->trans('ConvomailScheduledNotSentWhere');
+	setEventMessages(null, $msgs, 'warnings');
+}
+
+/**
+ * Whether Dolibarr runs in a phone app's web view (DoliDroid sends dol_use_jmobile, kept in the session). There,
+ * messages and folders are not draggable: an Android web view can take a swipe on a draggable element as the start
+ * of a drag instead of a scroll, and the rows fill the screen, so the list would not scroll. Move to… does the same.
+ *
+ * @return bool
+ */
+function convomail_in_app()
+{
+	global $conf;
+
+	return !empty($conf->dol_use_jmobile);
+}

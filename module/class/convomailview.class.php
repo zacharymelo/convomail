@@ -28,6 +28,7 @@ dol_include_once('/convomail/class/convomailaccount.class.php');
 dol_include_once('/convomail/class/hordemailboxclient.class.php');
 dol_include_once('/convomail/class/convomailrenderer.class.php');
 dol_include_once('/convomail/class/convomailmatcher.class.php');
+dol_include_once('/convomail/class/convomailpersonname.class.php');
 dol_include_once('/convomail/class/convomaillogger.class.php');
 dol_include_once('/convomail/class/convomailprojectresolver.class.php');
 dol_include_once('/convomail/class/convomailfiler.class.php');
@@ -134,21 +135,28 @@ class ConvomailView
 	 * @param  string                         $folder  Folder
 	 * @param  int                            $uid     UID
 	 * @param  array{name:string,email:string} $person Address
+	 * @param  array{firstname:string,lastname:string,company:string,source:string}|null $name The person's name (ConvomailPersonName::find()), else from the address
 	 * @return string                                 URL
 	 */
-	public static function newThirdPartyUrl(ConvomailAccount $account, $folder, $uid, array $person)
+	public static function newThirdPartyUrl(ConvomailAccount $account, $folder, $uid, array $person, $name = null)
 	{
 		$domain = strtolower((string) substr((string) strrchr($person['email'], '@'), 1));
 		$params = array('action' => 'create', 'email' => $person['email']);
-		if (ConvomailMatcher::isFreeMailDomain($domain)) {
-			$n = ConvomailMatcher::splitName($person['name'], $person['email']);
-			$params['name'] = trim($n['firstname'].' '.$n['lastname']);
-		} else {
-			$params['name'] = ConvomailMatcher::nameFromDomain($domain);
+		if (!$name) {
+			$split = ConvomailMatcher::splitName($person['name'], $person['email']);
+			$name = array('firstname' => $split['firstname'], 'lastname' => $split['lastname'], 'company' => '', 'source' => 'header');
+		}
+		// The company the email names (vCard, signature), else one guessed from a company domain. A Gmail sender's
+		// own name is rarely the company's: left empty to be typed
+		$params['name'] = $name['company'];
+		if (!ConvomailMatcher::isFreeMailDomain($domain)) {
+			$params['name'] = $name['company'] !== '' ? $name['company'] : ConvomailMatcher::nameFromDomain($domain);
 			$params['url'] = 'https://'.preg_replace('/^(mail|smtp|email|mx)\./', '', $domain);
 		}
+		// The name goes back too, so the contact added after the third party gets the same one
 		$params['backtopage'] = dol_buildpath('/convomail/message.php', 1).'?accountid='.((int) $account->id).'&folder='.urlencode($folder).'&uid='.((int) $uid)
-			.'&newthirdparty=1&addr='.urlencode($person['email']).'&addrname='.urlencode($person['name']);
+			.'&newthirdparty=1&addr='.urlencode($person['email']).'&addrname='.urlencode($person['name'])
+			.'&addrfirst='.urlencode($name['firstname']).'&addrlast='.urlencode($name['lastname']);
 		return DOL_URL_ROOT.'/societe/card.php?'.http_build_query($params);
 	}
 
@@ -464,7 +472,7 @@ class ConvomailView
 		$date = is_numeric($m['date'] ?? null) ? (int) $m['date'] : 0;
 		$heading = !empty($o['dayheadings']) ? self::dayHeader($date, is_numeric($o['now'] ?? null) ? (int) $o['now'] : dol_now(), self::$lastDayGroup) : '';
 		$classes = 'cm-row'.($m['seen'] ? '' : ' unread').(!empty($o['selected']) ? ' selected' : '').($m['flagged'] ? ' flagged' : '').($known !== '' ? ' cm-row-contact' : '').(!empty($m['answered']) ? ' answered' : '');
-		$h = $heading.'<div class="'.$classes.'" role="listitem" draggable="true" data-uid="'.((int) $m['uid']).'" data-accountid="'.((int) $o['accountid']).'" data-folder="'.dol_escape_htmltag($o['folder']).'" data-href="'.dol_escape_htmltag($o['href']).'">';
+		$h = $heading.'<div class="'.$classes.'" role="listitem" draggable="'.(convomail_in_app() ? 'false' : 'true').'" data-uid="'.((int) $m['uid']).'" data-accountid="'.((int) $o['accountid']).'" data-folder="'.dol_escape_htmltag($o['folder']).'" data-href="'.dol_escape_htmltag($o['href']).'">';
 		$h .= '<input type="checkbox" class="cm-check" value="'.((int) $m['uid']).'">';
 		$h .= '<button type="button" class="cm-star" data-cm-star="1" title="'.dol_escape_htmltag($langs->trans('ConvomailFlag')).'">'.img_picto('', 'fa-star').'</button>';
 		$h .= ConvomailAvatar::html($people, $o['avatars'] ?? array());
@@ -1018,18 +1026,27 @@ class ConvomailView
 			$actions = '';
 			$known = $matcher->thirdPartyForDomain((string) substr((string) strrchr($person['email'], '@'), 1), $user);
 			$cancompany = $user->hasRight('societe', 'creer');
+			// The real name when the email gives it: its vCard, its signature in another script (Greek…)
+			$n = ConvomailPersonName::find($client, $folder, $uid, $message, $person, $renderer->ownText());
+			$nametitle = '';
+			if ($n['source'] !== 'header') {
+				$fullname = trim($n['firstname'].' '.$n['lastname']);
+				$text = $n['source'] === 'transliterated'
+					? $langs->transnoentitiesnoconv('ConvomailNameFrom_transliterated', $langs->transnoentitiesnoconv('ConvomailNameScript_'.getDolGlobalString('CONVOMAIL_NAME_SCRIPT')), $fullname)
+					: $langs->transnoentitiesnoconv('ConvomailNameFrom_'.$n['source'], $fullname);
+				$nametitle = ' title="'.dol_escape_htmltag($text).'"';
+			}
 			if ($user->hasRight('societe', 'contact', 'creer')) {
-				$n = ConvomailMatcher::splitName($person['name'], $person['email']);
 				$params = array('action' => 'create', 'lastname' => $n['lastname'], 'firstname' => $n['firstname'], 'email' => $person['email'], 'backtopage' => $pageurl);
 				if ($known) {
 					$params['socid'] = $known['socid'];
 				}
 				$contacturl = DOL_URL_ROOT.'/contact/card.php?'.http_build_query($params);
 				$label = $known ? dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailAddContactTo', $known['name'])) : $langs->trans('ConvomailAddContactPick');
-				$actions .= ' <a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag($contacturl).'">'.img_picto('', 'contact', 'class="pictofixedwidth"').$label.'</a>';
+				$actions .= ' <a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag($contacturl).'"'.$nametitle.'>'.img_picto('', 'contact', 'class="pictofixedwidth"').$label.'</a>';
 			}
 			if ($cancompany) {
-				$actions .= ' <a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag(self::newThirdPartyUrl($account, $folder, $uid, $person)).'">'.img_picto('', 'company', 'class="pictofixedwidth"').$langs->trans('ConvomailCreateThirdParty').'</a>';
+				$actions .= ' <a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag(self::newThirdPartyUrl($account, $folder, $uid, $person, $n)).'"'.$nametitle.'>'.img_picto('', 'company', 'class="pictofixedwidth"').$langs->trans('ConvomailCreateThirdParty').'</a>';
 			}
 			if ($actions !== '') {
 				$h .= '<div class="cm-unknownline">'.img_picto('', 'fa-user-plus', 'class="pictofixedwidth opacitymedium"');
