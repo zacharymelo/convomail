@@ -211,10 +211,12 @@ class ConvomailCollector
 	private static function actionParam(ConvomailAccount $account, $which)
 	{
 		$lines = array();
-		if (!$account->isShared()) {
-			// Events belong to the account owner, not to the user running the collect (cron or "Run now")
-			$lines[] = 'userownerid=SET:'.((int) $account->fk_user);
-			$lines[] = 'authorid=SET:'.((int) $account->fk_user);
+		$owner = $account->filingOwner();
+		if ($owner > 0) {
+			// Events belong to the account owner (or the user chosen for a shared mailbox), not to the user running the
+			// collect (cron or "Run now")
+			$lines[] = 'userownerid=SET:'.$owner;
+			$lines[] = 'authorid=SET:'.$owner;
 		}
 		if ($which === self::OUT) {
 			// Core codes outgoing mail only for folders ending in "Sent" (not "[Gmail]/Sent Mail")
@@ -336,8 +338,8 @@ class ConvomailCollector
 	}
 
 	/**
-	 * The account changed between personal and shared: its collectors' "record event" actions follow (owner of the
-	 * logged events: the user of a personal mailbox, none for a shared one), and their names and descriptions
+	 * The account changed between personal and shared, or the owner of a shared mailbox's logged replies changed: its
+	 * collectors' "record event" actions follow (ConvomailAccount::filingOwner()), and their names and descriptions
 	 *
 	 * @param  ConvomailAccount $account Account
 	 * @param  User             $user    User

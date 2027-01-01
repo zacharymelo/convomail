@@ -18,6 +18,7 @@ CREATE TABLE llx_convomail_account(
     rowid           INTEGER       AUTO_INCREMENT PRIMARY KEY,
     entity          INTEGER       NOT NULL DEFAULT 1,
     fk_user         INTEGER,                            -- owner; NULL for a shared mailbox
+    fk_user_filing  INTEGER,                            -- shared mailbox: owner of the replies logged automatically
     label           VARCHAR(128),
     email           VARCHAR(255)  NOT NULL,
     imap_host       VARCHAR(255)  NOT NULL,

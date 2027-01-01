@@ -805,6 +805,9 @@ function convomail_account_from_post(ConvomailAccount $account)
 	$account->server_saves_sent = GETPOSTINT('server_saves_sent') ? 1 : 0;
 	$account->is_default      = GETPOSTINT('is_default') ? 1 : 0;
 	$account->status          = GETPOSTINT('status') ? ConvomailAccount::STATUS_ENABLED : ConvomailAccount::STATUS_DISABLED;
+	if ($account->isShared()) {
+		$account->fk_user_filing = max(0, GETPOSTINT('fk_user_filing'));
+	}
 
 	$method = GETPOST('auth_method', 'aZ09');
 	$app = ($method !== 'password') ? ConvomailOAuth::appFor($method) : '';
@@ -847,6 +850,9 @@ function convomail_account_check(ConvomailAccount $account)
 	}
 	if (!$account->isOAuth() && empty($account->pass_crypted)) {
 		$errors[] = $langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('Password'));
+	}
+	if ($account->isShared() && (int) $account->fk_user_filing > 0 && (new User($account->db))->fetch((int) $account->fk_user_filing) <= 0) {
+		$errors[] = $langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('ConvomailFilingOwner'));
 	}
 	foreach (array('imap_encryption', 'smtp_encryption') as $field) {
 		if (!in_array($account->$field, array('ssl', 'tls', 'none'), true)) {
@@ -917,6 +923,12 @@ function convomail_account_form_fields(ConvomailAccount $account, $iscreate, $fo
 	print '<tr class="liste_titre"><td colspan="2">'.$langs->trans('Other').'</td></tr>';
 	if (!$account->isShared()) {
 		print '<tr><td>'.$langs->trans('Default').'</td><td><input type="checkbox" name="is_default" value="1"'.($account->is_default ? ' checked' : '').'></td></tr>';
+	} else {
+		print '<tr><td>'.$form->textwithpicto($langs->trans('ConvomailFilingOwner'), $langs->trans('ConvomailFilingOwnerHelp')).'</td><td>';
+		// Disabled users are hidden, except when the current owner is one: saving the form would drop them silently
+		$filingowner = new User($account->db);
+		$hidedisabled = ((int) $account->fk_user_filing > 0 && $filingowner->fetch((int) $account->fk_user_filing) > 0 && (int) $filingowner->status !== User::STATUS_ENABLED) ? 0 : 1;
+		print $form->select_dolusers((int) $account->fk_user_filing ?: '', 'fk_user_filing', 1, null, 0, '', '', '0', 0, 0, '', 0, '', 'minwidth300', $hidedisabled).'</td></tr>';
 	}
 	print '<tr><td>'.$langs->trans('Enabled').'</td><td><input type="checkbox" name="status" value="1"'.($account->status == ConvomailAccount::STATUS_ENABLED ? ' checked' : '').'></td></tr>';
 

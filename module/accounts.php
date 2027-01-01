@@ -262,6 +262,14 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 	print '</td></tr>';
 	print '<tr><td>'.$langs->trans('Status').'</td><td>'.$account->getLibStatut(5).'</td></tr>';
 	print '<tr><td>'.convomail_filing_title($form).'</td><td>'.convomail_filing_cell($account, $user, $self, array('backtocard' => 1)).'</td></tr>';
+	print '<tr><td>'.$form->textwithpicto($langs->trans('ConvomailFilingOwner'), $langs->trans('ConvomailFilingOwnerHelp')).'</td><td>';
+	$filingowner = new User($db);
+	if ($account->filingOwner() > 0 && $filingowner->fetch($account->filingOwner()) > 0) {
+		print $filingowner->getNomUrl(-1);
+	} else {
+		print '<span class="opacitymedium">'.$langs->trans('ConvomailFilingOwnerNone').'</span>';
+	}
+	print '</td></tr>';
 	print '</table>';
 	print convomail_filing_explanation();
 

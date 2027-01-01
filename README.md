@@ -385,7 +385,7 @@ Replies are filed on the agenda every few minutes, without anyone opening the ma
 - Convomail then sets up two collectors for the mailbox, copied from core's examples *Collect_Responses_In* and *Collect_Responses_Out*:
   - **Inbox:** replies received;
   - **Sent:** replies sent from another mail app (phone, Outlook), threaded on an email from Dolibarr.
-- Each reply is filed with its third party, contact and project, recognised from Dolibarr's tracking id in the reply, else from the sender's address. Events belong to the mailbox owner. Core runs collectors every 5 minutes; **Run now** runs them at once.
+- Each reply is filed with its third party, contact and project, recognised from Dolibarr's tracking id in the reply, else from the sender's address. Events belong to the mailbox owner; for a shared mailbox, to the user chosen as **Owner of logged replies** on its page. Core runs collectors every 5 minutes; **Run now** runs them at once.
 - The collectors follow the account: a new password, server or Sent folder is copied to them, disabling the account disables them, deleting it deletes them. **Turn off** disables them and keeps them. Admins can open their settings in Home → Setup → Email Collector.
 - **No duplicates:** an email already logged by Convomail, or by another collector, isn't recorded twice.
 - **Google / Microsoft 365 accounts:** collectors read them with the account's sign-in token. That needs core's PHP-IMAP library (setting `MAIN_IMAP_USE_PHPIMAP`); **Shared mail accounts** shows a button to turn it on. Convomail's scheduled job *Refresh Convomail sign-in tokens* (every 5 minutes) keeps the tokens valid.
@@ -401,6 +401,7 @@ Convomail still files replies instantly when a mailbox page lists them (setting 
 - On its page, **Access** lists who may use it:
   - **Read and file:** they see it in their mailbox switcher, read it and log its emails;
   - **Read, file and send:** they can also choose it as *From* when composing.
+- **Owner of logged replies** (optional): the user who owns the agenda events that *Log replies automatically* creates from the mailbox. Left empty, they belong to the user who runs Dolibarr's scheduled jobs, usually an administrator. A change applies to new events only.
 - Emails a user sends from a shared mailbox are logged under their own name; the Sent copy goes to the shared mailbox's Sent folder.
 - A shared mailbox signing in with Google or Microsoft 365 is connected by an admin, from its page.
 - Personal accounts are still managed on their owner's Mail accounts tab; the dashboard links there.
