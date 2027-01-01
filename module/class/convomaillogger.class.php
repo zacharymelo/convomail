@@ -151,7 +151,8 @@ class ConvomailLogger
 	 * @param  array<string,mixed> $data    Keys: msgid, in_reply_to, subject, body (clean HTML), from, to, cc (header strings),
 	 *                                      date (timestamp), outgoing (bool), socid, contactids (int[]), projectid,
 	 *                                      origin, originid (record the email is filed on), folder, uid,
-	 *                                      files (array of array('path','name'))
+	 *                                      files (array of array('path','name')),
+	 *                                      ownerid (owner of the event, default: the user filing)
 	 * @return int                          Event id if OK, <0 if KO
 	 */
 	public function logReceived(User $user, ConvomailAccount $account, array $data)
@@ -170,7 +171,7 @@ class ConvomailLogger
 		$event->datef = $date;
 		$event->percentage = -1;
 		$event->authorid = $user->id;
-		$event->userownerid = $user->id;
+		$event->userownerid = (!empty($data['ownerid']) && is_numeric($data['ownerid'])) ? (int) $data['ownerid'] : $user->id;
 		$event->socid = (int) ($data['socid'] ?? 0);
 		$event->fk_project = (int) ($data['projectid'] ?? 0);
 

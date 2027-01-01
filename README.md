@@ -317,7 +317,7 @@ Under the people of an open message, **From this email:** offers **File attachme
 | Tracking code | Its References carry a Dolibarr Message-ID with the project code (`-proj<id>@`), which Convomail and core put in what they send | **Filed automatically** on that project |
 | Suggested | The sender's third party has exactly one open project | Dashed "Suggested" chip and a one-click **Log to PJ-…** button; never filed automatically |
 
-**Automatic filing** happens when a mailbox page lists the message (Inbox and Sent), at most 10 per page view so the page stays quick; the rest are filed the next time. Only messages that someone opens in the mailbox are filed this way; to log replies in the background, without anyone opening the mailbox, turn on [Log replies automatically](#log-replies-automatically). A message is filed once. Turn it off in the setup (*File replies to project threads automatically*).
+**Automatic filing** happens when a mailbox page lists the message (Inbox and Sent), at most 10 per page view so the page stays quick; the rest are filed the next time. Only messages that someone opens in the mailbox are filed this way; to log replies in the background, without anyone opening the mailbox, turn on [Log replies automatically](#log-replies-automatically). A message is filed once. Turn it off in the setup (*File replies to project threads automatically*). The event belongs to the mailbox's owner (for a shared mailbox, its **Owner of logged replies** if set), whoever opened the page.
 
 **Log to PJ-…** in the reading pane files the message on the matched project in one click, with the third party and the matched contacts. **Log to…** opens the full form to pick any third party, contacts and project.
 
@@ -401,7 +401,7 @@ Convomail still files replies instantly when a mailbox page lists them (setting 
 - On its page, **Access** lists who may use it:
   - **Read and file:** they see it in their mailbox switcher, read it and log its emails;
   - **Read, file and send:** they can also choose it as *From* when composing.
-- **Owner of logged replies** (optional): the user who owns the agenda events that *Log replies automatically* creates from the mailbox. Left empty, they belong to the user who runs Dolibarr's scheduled jobs, usually an administrator. A change applies to new events only.
+- **Owner of logged replies** (optional): the user who owns the agenda events created automatically from the mailbox, by *Log replies automatically* or when someone opens it. Left empty, they belong to the user who runs Dolibarr's scheduled jobs (usually an administrator), or who opens the mailbox. A change applies to new events only. Emails filed with **Log to…** belong to the user who files them.
 - Emails a user sends from a shared mailbox are logged under their own name; the Sent copy goes to the shared mailbox's Sent folder.
 - A shared mailbox signing in with Google or Microsoft 365 is connected by an admin, from its page.
 - Personal accounts are still managed on their owner's Mail accounts tab; the dashboard links there.

@@ -261,7 +261,7 @@ class ConvomailAccount extends CommonObject
 	/**
 	 * Owner of the agenda events logged automatically from this mailbox
 	 *
-	 * @return int User id, 0 if none was chosen (shared mailbox): core then uses the user running the collect
+	 * @return int User id, 0 if none was chosen (shared mailbox): the user running the collect, or opening the mailbox
 	 */
 	public function filingOwner()
 	{
