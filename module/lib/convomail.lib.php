@@ -852,7 +852,7 @@ function convomail_account_check(ConvomailAccount $account)
 		$errors[] = $langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('Password'));
 	}
 	if ($account->isShared() && (int) $account->fk_user_filing > 0 && (new User($account->db))->fetch((int) $account->fk_user_filing) <= 0) {
-		$errors[] = $langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('ConvomailFilingOwner'));
+		$errors[] = $langs->trans('ConvomailFilingOwner').': '.$langs->trans('ErrorRecordNotFound');
 	}
 	foreach (array('imap_encryption', 'smtp_encryption') as $field) {
 		if (!in_array($account->$field, array('ssl', 'tls', 'none'), true)) {
