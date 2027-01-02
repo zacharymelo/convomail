@@ -68,6 +68,8 @@ class ConvomailAccount extends CommonObject
 		// Owner. A shared mailbox has none: NULL in the database (notnull -1 makes core save 0 as NULL), SHARED_OWNER (0)
 		// on the object once loaded, so the rest of the code keeps one way to tell it (isShared())
 		'fk_user'         => array('type' => 'integer:User:user/class/user.class.php', 'label' => 'User', 'enabled' => 1, 'visible' => 1, 'notnull' => -1, 'position' => 10),
+		// Shared mailbox only: owner of the replies logged automatically; empty = the user running the scheduled job
+		'fk_user_filing'  => array('type' => 'integer:User:user/class/user.class.php', 'label' => 'ConvomailFilingOwner', 'enabled' => 1, 'visible' => 1, 'notnull' => -1, 'position' => 15),
 		'label'           => array('type' => 'varchar(128)', 'label' => 'Label', 'enabled' => 1, 'visible' => 1, 'notnull' => 0, 'position' => 20),
 		'email'           => array('type' => 'varchar(255)', 'label' => 'Email', 'enabled' => 1, 'visible' => 1, 'notnull' => 1, 'position' => 30),
 		'imap_host'       => array('type' => 'varchar(255)', 'label' => 'ConvomailImapHost', 'enabled' => 1, 'visible' => 1, 'notnull' => 1, 'position' => 40),
@@ -97,6 +99,8 @@ class ConvomailAccount extends CommonObject
 	public $entity;
 	/** @var ?int Owner; SHARED_OWNER (0) for a shared mailbox, null on a new account */
 	public $fk_user;
+	/** @var ?int Owner of the replies logged automatically from a shared mailbox (see filingOwner()) */
+	public $fk_user_filing;
 	/** @var string Name shown as sender */
 	public $label;
 	/** @var string Address */
@@ -229,6 +233,7 @@ class ConvomailAccount extends CommonObject
 			return -1;
 		}
 
+		$oldowner = $this->storedFilingOwner();
 		$this->db->begin();
 		$this->fk_user_modif = $user->id;
 		$result = $this->updateCommon($user, $notrigger);
@@ -245,8 +250,56 @@ class ConvomailAccount extends CommonObject
 			// Keep the automatic-filing collectors on the same server, login and Sent folder
 			dol_include_once('/convomail/class/convomailcollector.class.php');
 			(new ConvomailCollector($this->db))->sync($this, $user);
+			// Only when it changed: parameters an administrator set on the collector's own page are kept otherwise
+			if ($this->isShared() && $oldowner !== $this->filingOwner()) {
+				$this->syncCollectorOwner($user);
+			}
 		}
 		return 1;
+	}
+
+	/**
+	 * Owner of the agenda events logged automatically from this mailbox
+	 *
+	 * @return int User id, 0 if none was chosen (shared mailbox): the user running the collect, or opening the mailbox
+	 */
+	public function filingOwner()
+	{
+		return $this->isShared() ? (int) $this->fk_user_filing : (int) $this->fk_user;
+	}
+
+	/**
+	 * Set the owner of the replies logged automatically from this shared mailbox, and its collectors with it
+	 *
+	 * @param  int  $userid User id, 0 for none
+	 * @param  User $by     User doing it
+	 * @return int          >0 if OK, <0 if KO (see $this->error)
+	 */
+	public function setFilingOwner($userid, User $by)
+	{
+		$sql = "UPDATE ".MAIN_DB_PREFIX.$this->table_element." SET fk_user_filing = ".($userid > 0 ? (int) $userid : "NULL").", fk_user_modif = ".((int) $by->id);
+		$sql .= " WHERE rowid = ".((int) $this->id);
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+		$this->fk_user_filing = $userid > 0 ? (int) $userid : null;
+		$this->syncCollectorOwner($by);
+		return 1;
+	}
+
+	/**
+	 * Owner of automatically logged replies as stored now, to tell whether an update changes it
+	 *
+	 * @return int User id, 0 if none
+	 */
+	private function storedFilingOwner()
+	{
+		$resql = $this->db->query("SELECT fk_user_filing FROM ".MAIN_DB_PREFIX.$this->table_element." WHERE rowid = ".((int) $this->id));
+		if ($resql && $resql !== true && ($obj = $this->db->fetch_object($resql))) {
+			return (int) $obj->fk_user_filing;
+		}
+		return 0;
 	}
 
 	/**
@@ -768,7 +821,8 @@ class ConvomailAccount extends CommonObject
 
 	/**
 	 * Turn this personal mailbox into a shared one, in place: same account (password or OAuth token, automatic
-	 * filing, logged emails, read receipts and open tracking stay), its owner granted LEVEL_MANAGE
+	 * filing, logged emails, read receipts and open tracking stay), its owner granted LEVEL_MANAGE and kept as the
+	 * owner of the replies logged automatically (can be changed on the mailbox's page)
 	 *
 	 * @param  User $by User doing it (a mail accounts admin)
 	 * @return int      >0 if OK, <0 if KO (see $this->error)
@@ -781,12 +835,13 @@ class ConvomailAccount extends CommonObject
 			return -1;
 		}
 		$this->db->begin();
-		if (!$this->db->query("UPDATE ".MAIN_DB_PREFIX.$this->table_element." SET fk_user = NULL, is_default = 0, fk_user_modif = ".((int) $by->id)." WHERE rowid = ".((int) $this->id))) {
+		if (!$this->db->query("UPDATE ".MAIN_DB_PREFIX.$this->table_element." SET fk_user = NULL, fk_user_filing = ".$owner.", is_default = 0, fk_user_modif = ".((int) $by->id)." WHERE rowid = ".((int) $this->id))) {
 			$this->error = $this->db->lasterror();
 			$this->db->rollback();
 			return -1;
 		}
 		$this->fk_user = self::SHARED_OWNER;
+		$this->fk_user_filing = $owner;
 		$this->is_default = 0;
 		if ($this->setGrant('user', $owner, self::LEVEL_MANAGE, $by) < 0) {
 			$this->db->rollback();
@@ -819,7 +874,7 @@ class ConvomailAccount extends CommonObject
 			return -1;
 		}
 		$this->db->begin();
-		$ok = $this->db->query("UPDATE ".MAIN_DB_PREFIX.$this->table_element." SET fk_user = ".((int) $userid).", fk_user_modif = ".((int) $by->id)." WHERE rowid = ".((int) $this->id))
+		$ok = $this->db->query("UPDATE ".MAIN_DB_PREFIX.$this->table_element." SET fk_user = ".((int) $userid).", fk_user_filing = NULL, fk_user_modif = ".((int) $by->id)." WHERE rowid = ".((int) $this->id))
 			&& $this->db->query("DELETE FROM ".MAIN_DB_PREFIX."convomail_account_access WHERE fk_account = ".((int) $this->id));
 		if (!$ok) {
 			$this->error = $this->db->lasterror();
@@ -828,6 +883,7 @@ class ConvomailAccount extends CommonObject
 		}
 		$this->db->commit();
 		$this->fk_user = $userid;
+		$this->fk_user_filing = null;
 		self::$accessCache = array();
 		self::clearSessionCache();
 		$this->syncCollectorOwner($by);

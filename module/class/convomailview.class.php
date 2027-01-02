@@ -168,9 +168,10 @@ class ConvomailView
 	 * @param  bool                   $copyfiles  Copy attachments to the event
 	 * @param  string                 $origin     Record the email is filed on (element, see ConvomailLogger::logReceived())
 	 * @param  int                    $originid   Its id
+	 * @param  int                    $ownerid    Owner of the event, 0 for $user
 	 * @return int                                Event id, 0 if already logged, <0 on error (see self::$error)
 	 */
-	public static function logMessage($db, $user, ConvomailAccount $account, $client, $folder, $uid, array $message, $socid, $projectid, array $contactids, $copyfiles = true, $origin = '', $originid = 0)
+	public static function logMessage($db, $user, ConvomailAccount $account, $client, $folder, $uid, array $message, $socid, $projectid, array $contactids, $copyfiles = true, $origin = '', $originid = 0, $ownerid = 0)
 	{
 		global $conf;
 
@@ -219,6 +220,7 @@ class ConvomailView
 			'folder'      => $folder,
 			'uid'         => (int) $uid,
 			'files'       => $files,
+			'ownerid'     => (int) $ownerid,
 		));
 		$filer->cleanup();
 		if ($eventid < 0) {
@@ -428,7 +430,8 @@ class ConvomailView
 				continue;
 			}
 			$links = self::defaultLinks($db, $full, $myemails, $r['socid']);
-			$eventid = self::logMessage($db, $user, $account, $client, $folder, $m['uid'], $full, $links['socid'], $r['projectid'], $links['contactids'], true);
+			// Same owner as the collectors give: it must not depend on who opens the mailbox first
+			$eventid = self::logMessage($db, $user, $account, $client, $folder, $m['uid'], $full, $links['socid'], $r['projectid'], $links['contactids'], true, '', 0, $account->filingOwner());
 			if ($eventid > 0) {
 				$filed[] = array('eventid' => $eventid, 'projectid' => $r['projectid'], 'subject' => $m['subject']);
 				$resolved[$m['uid']]['strength'] = ConvomailProjectResolver::LOGGED;

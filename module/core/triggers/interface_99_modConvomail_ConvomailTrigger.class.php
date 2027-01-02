@@ -49,7 +49,7 @@ class InterfaceConvomailTrigger extends DolibarrTriggers
 		$this->name = preg_replace('/^Interface/i', '', get_class($this));
 		$this->family = 'crm';
 		$this->description = 'Removes Convomail data about deleted agenda events, third parties, contacts, users and user groups';
-		$this->version = '1.4.0';	// the module's version, shown on the Triggers page (UPSTREAM.md 20)
+		$this->version = '1.4.103';	// the module's version, shown on the Triggers page (UPSTREAM.md 20)
 		$this->picto = 'fa-envelope';
 	}
 
@@ -189,7 +189,46 @@ class InterfaceConvomailTrigger extends DolibarrTriggers
 			dol_syslog(__METHOD__.' '.$err, LOG_ERR);
 			return -1;
 		}
+		if ($this->clearFilingOwner($userid, $by) < 0) {
+			return -1;
+		}
 		dol_syslog(__METHOD__.' user '.$userid.': '.count($ids).' mailbox(es) deleted', LOG_INFO);
+		return 1;
+	}
+
+	/**
+	 * Shared mailboxes whose logged replies a deleted user owned: no owner any more, so that their collectors don't
+	 * record events for a user that is gone
+	 *
+	 * @param  int  $userid Deleted user id
+	 * @param  User $by     User deleting
+	 * @return int          1 if done, -1 if KO
+	 */
+	private function clearFilingOwner($userid, User $by)
+	{
+		$resql = $this->db->query("SELECT rowid FROM ".MAIN_DB_PREFIX."convomail_account WHERE fk_user_filing = ".((int) $userid));
+		if (!$resql || $resql === true) {
+			$err = $this->db->lasterror();
+			$this->errors[] = $err;
+			dol_syslog(__METHOD__.' '.$err, LOG_ERR);
+			return -1;
+		}
+		$ids = array();
+		while ($obj = $this->db->fetch_object($resql)) {
+			/** @var stdClass $obj */
+			$rowid = $obj->rowid ?? 0;
+			$ids[] = is_numeric($rowid) ? (int) $rowid : 0;
+		}
+		$this->db->free($resql);
+		foreach ($ids as $id) {
+			$account = new ConvomailAccount($this->db);
+			if ($account->fetchCommon($id) <= 0 || $account->setFilingOwner(0, $by) < 0) {
+				$err = $account->error ?: $this->db->lasterror();
+				$this->errors[] = $err;
+				dol_syslog(__METHOD__.' mailbox '.$id.': '.$err, LOG_ERR);
+				return -1;
+			}
+		}
 		return 1;
 	}
 }
